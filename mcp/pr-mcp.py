@@ -869,6 +869,177 @@ def get_instructions() -> str:
     """
 
 
+@mcp.tool()
+def set_clip_speed(sequence_id: str, video_track_index: int, track_item_index: int, speed: float):
+    """Sets the playback speed of a video clip in the timeline.
+
+    Args:
+        sequence_id (str): The id for the sequence containing the clip.
+        video_track_index (int): The index of the video track containing the target clip.
+            Track indices start at 0 for the first video track and increment upward.
+        track_item_index (int): The index of the clip within the track to modify.
+            Clip indices start at 0 for the first clip in the track and increment from left to right.
+        speed (float): The playback speed multiplier. 1.0 is normal speed, 2.0 is double speed,
+            0.5 is half speed, etc. Must be greater than 0.
+    """
+
+    if speed <= 0:
+        raise ValueError("Speed must be greater than 0.")
+
+    command = createCommand("setClipSpeed", {
+        "sequenceId": sequence_id,
+        "videoTrackIndex": video_track_index,
+        "trackItemIndex": track_item_index,
+        "speed": speed
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def set_audio_clip_volume(sequence_id: str, audio_track_index: int, track_item_index: int, volume_db: float):
+    """Sets the audio gain (volume) of an audio clip in the timeline.
+
+    Args:
+        sequence_id (str): The id for the sequence containing the clip.
+        audio_track_index (int): The index of the audio track containing the target clip.
+            Track indices start at 0 for the first audio track and increment upward.
+        track_item_index (int): The index of the clip within the track to modify.
+            Clip indices start at 0 for the first clip in the track and increment from left to right.
+        volume_db (float): The volume level in decibels. 0.0 is unity gain (no change),
+            positive values increase volume, negative values decrease volume.
+            Typical range is -96.0 to 15.0 dB.
+    """
+
+    command = createCommand("setAudioClipVolume", {
+        "sequenceId": sequence_id,
+        "audioTrackIndex": audio_track_index,
+        "trackItemIndex": track_item_index,
+        "volumeDb": volume_db
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def add_lumetri_color(sequence_id: str, video_track_index: int, track_item_index: int,
+                      exposure: float = 0.0, contrast: float = 0.0,
+                      highlights: float = 0.0, shadows: float = 0.0,
+                      saturation: float = 100.0, temperature: float = 0.0):
+    """Applies the Lumetri Color effect to a clip with basic color correction parameters.
+
+    Args:
+        sequence_id (str): The id for the sequence to add the effect to.
+        video_track_index (int): The index of the video track containing the target clip.
+            Track indices start at 0 for the first video track and increment upward.
+        track_item_index (int): The index of the clip within the track to apply the effect to.
+            Clip indices start at 0 for the first clip in the track and increment from left to right.
+        exposure (float, optional): Exposure adjustment. Range -4.0 to 4.0. Defaults to 0.0.
+        contrast (float, optional): Contrast adjustment. Range -100.0 to 100.0. Defaults to 0.0.
+        highlights (float, optional): Highlights adjustment. Range -100.0 to 100.0. Defaults to 0.0.
+        shadows (float, optional): Shadows adjustment. Range -100.0 to 100.0. Defaults to 0.0.
+        saturation (float, optional): Color saturation. Range 0.0 to 200.0. Defaults to 100.0 (no change).
+        temperature (float, optional): Color temperature adjustment. Range -100.0 to 100.0. Defaults to 0.0.
+    """
+
+    command = createCommand("addLumetriColor", {
+        "sequenceId": sequence_id,
+        "videoTrackIndex": video_track_index,
+        "trackItemIndex": track_item_index,
+        "exposure": exposure,
+        "contrast": contrast,
+        "highlights": highlights,
+        "shadows": shadows,
+        "saturation": saturation,
+        "temperature": temperature
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def create_sequence(sequence_name: str, width: int = 1920, height: int = 1080,
+                    fps: float = 24.0, num_video_tracks: int = 3, num_audio_tracks: int = 3):
+    """Creates a new empty sequence with the specified settings.
+
+    Args:
+        sequence_name (str): The name for the new sequence.
+        width (int, optional): The frame width in pixels. Defaults to 1920.
+        height (int, optional): The frame height in pixels. Defaults to 1080.
+        fps (float, optional): The frames per second. Defaults to 24.0.
+        num_video_tracks (int, optional): Number of video tracks to create. Defaults to 3.
+        num_audio_tracks (int, optional): Number of audio tracks to create. Defaults to 3.
+    """
+
+    command = createCommand("createSequence", {
+        "sequenceName": sequence_name,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "numVideoTracks": num_video_tracks,
+        "numAudioTracks": num_audio_tracks
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def nest_clips(sequence_id: str, video_track_index: int, track_item_indices: list[int], nested_name: str):
+    """Nests the specified clips into a sub-sequence (nested sequence).
+
+    Args:
+        sequence_id (str): The id for the sequence containing the clips to nest.
+        video_track_index (int): The index of the video track containing the clips.
+            Track indices start at 0 for the first video track and increment upward.
+        track_item_indices (list[int]): A list of clip indices within the track to nest together.
+            Clip indices start at 0 for the first clip in the track and increment from left to right.
+        nested_name (str): The name for the resulting nested sequence.
+    """
+
+    command = createCommand("nestClips", {
+        "sequenceId": sequence_id,
+        "videoTrackIndex": video_track_index,
+        "trackItemIndices": track_item_indices,
+        "nestedName": nested_name
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def add_adjustment_layer(sequence_id: str, video_track_index: int, start_ticks: int, end_ticks: int):
+    """Creates an adjustment layer on the specified video track.
+
+    Adjustment layers apply effects to all layers beneath them in the track stack.
+
+    Args:
+        sequence_id (str): The id for the sequence to add the adjustment layer to.
+        video_track_index (int): The index of the video track to place the adjustment layer on.
+            Track indices start at 0 for the first video track and increment upward.
+        start_ticks (int): The start position on the timeline in ticks.
+        end_ticks (int): The end position on the timeline in ticks.
+    """
+
+    command = createCommand("addAdjustmentLayer", {
+        "sequenceId": sequence_id,
+        "videoTrackIndex": video_track_index,
+        "startTicks": start_ticks,
+        "endTicks": end_ticks
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def get_sequence_info(sequence_id: str):
+    """Returns detailed information about the specified sequence including duration, fps,
+    track count, and all clips with their names, positions, and durations.
+
+    Args:
+        sequence_id (str): The id for the sequence to get information about.
+    """
+
+    command = createCommand("getSequenceInfo", {
+        "sequenceId": sequence_id
+    })
+
+    return sendCommand(command)
+
+
 BLEND_MODES = [
     "COLOR",
     "COLORBURN",

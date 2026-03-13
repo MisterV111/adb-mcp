@@ -950,6 +950,80 @@ const getLayerImage = async (command) => {
     return out;
 };
 
+const createClippingMask = async (command) => {
+    let options = command.options;
+    let layerId = options.layerId;
+
+    let layer = findLayer(layerId);
+
+    if (!layer) {
+        throw new Error(
+            `createClippingMask : Could not find layerId : ${layerId}`
+        );
+    }
+
+    await execute(async () => {
+        selectLayer(layer, true);
+
+        let commands = [
+            {
+                _obj: "groupEvent",
+                _target: [
+                    {
+                        _enum: "ordinal",
+                        _ref: "layer",
+                        _value: "targetEnum",
+                    },
+                ],
+            },
+        ];
+
+        await action.batchPlay(commands, {});
+    });
+};
+
+const convertToSmartObject = async (command) => {
+    let options = command.options;
+    let layerId = options.layerId;
+
+    let layer = findLayer(layerId);
+
+    if (!layer) {
+        throw new Error(
+            `convertToSmartObject : Could not find layerId : ${layerId}`
+        );
+    }
+
+    await execute(async () => {
+        selectLayer(layer, true);
+
+        let commands = [
+            {
+                _obj: "newPlacedLayer",
+            },
+        ];
+
+        await action.batchPlay(commands, {});
+    });
+};
+
+const setLayerBlendMode = async (command) => {
+    let options = command.options;
+    let layerId = options.layerId;
+
+    let layer = findLayer(layerId);
+
+    if (!layer) {
+        throw new Error(
+            `setLayerBlendMode : Could not find layerId : ${layerId}`
+        );
+    }
+
+    await execute(async () => {
+        layer.blendMode = getBlendMode(options.blendMode);
+    });
+};
+
 const commandHandlers = {
     renameLayers,
     getLayerImage,
@@ -976,6 +1050,9 @@ const commandHandlers = {
     createMultiLineTextLayer,
     createSingleLineTextLayer,
     createPixelLayer,
+    createClippingMask,
+    convertToSmartObject,
+    setLayerBlendMode,
 };
 
 module.exports = {

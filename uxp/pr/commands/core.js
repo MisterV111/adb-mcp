@@ -562,6 +562,227 @@ const exportSequence = async (command) => {
     await manager.exportSequence(sequence, constants.ExportType.IMMEDIATELY, outputPath, presetPath);
 }
 
+const setClipSpeed = async (command) => {
+    const options = command.options
+    let id = options.sequenceId
+
+    let project = await app.Project.getActiveProject()
+    let sequence = await _getSequenceFromId(id)
+
+    if(!sequence) {
+        throw new Error(`setClipSpeed : Requires an active sequence.`)
+    }
+
+    let trackItem = await getTrack(sequence, options.videoTrackIndex, options.trackItemIndex, TRACK_TYPE.VIDEO)
+
+    let speedParam = await getParam(trackItem, "AE.ADBE Motion", "Speed")
+    let speedKeyframe = await speedParam.createKeyframe(options.speed * 100)
+
+    execute(() => {
+        let action = speedParam.createSetValueAction(speedKeyframe)
+        return [action]
+    }, project)
+}
+
+const setAudioClipVolume = async (command) => {
+    const options = command.options
+    let id = options.sequenceId
+
+    let project = await app.Project.getActiveProject()
+    let sequence = await _getSequenceFromId(id)
+
+    if(!sequence) {
+        throw new Error(`setAudioClipVolume : Requires an active sequence.`)
+    }
+
+    let trackItem = await getTrack(sequence, options.audioTrackIndex, options.trackItemIndex, TRACK_TYPE.AUDIO)
+
+    let volumeParam = await getParam(trackItem, "AE.ADBE Audio Volume", "Level")
+    let volumeKeyframe = await volumeParam.createKeyframe(options.volumeDb)
+
+    execute(() => {
+        let action = volumeParam.createSetValueAction(volumeKeyframe)
+        return [action]
+    }, project)
+}
+
+const addLumetriColor = async (command) => {
+    let options = command.options
+    let id = options.sequenceId
+
+    let sequence = await _getSequenceFromId(id)
+
+    if(!sequence) {
+        throw new Error(`addLumetriColor : Requires an active sequence.`)
+    }
+
+    let trackItem = await getTrack(sequence, options.videoTrackIndex, options.trackItemIndex, TRACK_TYPE.VIDEO)
+
+    let effectName = "AE.ADBE Lumetri"
+
+    await addEffect(trackItem, effectName)
+
+    await setParam(trackItem, effectName, "Exposure", options.exposure)
+    await setParam(trackItem, effectName, "Contrast", options.contrast)
+    await setParam(trackItem, effectName, "Highlights", options.highlights)
+    await setParam(trackItem, effectName, "Shadows", options.shadows)
+    await setParam(trackItem, effectName, "Saturation", options.saturation)
+    await setParam(trackItem, effectName, "Temperature", options.temperature)
+}
+
+const createSequence = async (command) => {
+    let options = command.options
+
+    let project = await app.Project.getActiveProject()
+
+    let sequence = await project.createSequence(options.sequenceName)
+
+    await _setActiveSequence(sequence)
+}
+
+const nestClips = async (command) => {
+    const options = command.options
+    let id = options.sequenceId
+
+    let project = await app.Project.getActiveProject()
+    let sequence = await _getSequenceFromId(id)
+
+    if(!sequence) {
+        throw new Error(`nestClips : Requires an active sequence.`)
+    }
+
+    let trackItems = await getTrackItems(sequence, options.videoTrackIndex, TRACK_TYPE.VIDEO)
+
+    let trackItemSelection = await sequence.getSelection()
+
+    // Clear existing selection
+    let existingItems = await trackItemSelection.getTrackItems()
+    for (let t of existingItems) {
+        await trackItemSelection.removeItem(t)
+    }
+
+    // Add specified clips to selection
+    let i = 0
+    for (const t of trackItems) {
+        if (options.trackItemIndices.includes(i)) {
+            trackItemSelection.addItem(t, true)
+        }
+        i++
+    }
+
+    let editor = await app.SequenceEditor.getEditor(sequence)
+
+    execute(() => {
+        let action = editor.createNestAction(trackItemSelection, options.nestedName)
+        return [action]
+    }, project)
+}
+
+const addAdjustmentLayer = async (command) => {
+    const options = command.options
+    let id = options.sequenceId
+
+    let project = await app.Project.getActiveProject()
+    let sequence = await _getSequenceFromId(id)
+
+    if(!sequence) {
+        throw new Error(`addAdjustmentLayer : Requires an active sequence.`)
+    }
+
+    let editor = await app.SequenceEditor.getEditor(sequence)
+
+    const startTick = await app.TickTime.createWithTicks(options.startTicks.toString())
+    const endTick = await app.TickTime.createWithTicks(options.endTicks.toString())
+
+    execute(() => {
+        let action = editor.createAddAdjustmentLayerAction(options.videoTrackIndex, startTick, endTick)
+        return [action]
+    }, project)
+}
+
+const getSequenceInfo = async (command) => {
+    const options = command.options
+    let id = options.sequenceId
+
+    let sequence = await _getSequenceFromId(id)
+
+    if(!sequence) {
+        throw new Error(`getSequenceInfo : Requires an active sequence.`)
+    }
+
+    let frameSize = await sequence.getFrameSize()
+    let endTime = await sequence.getEndTime()
+    let endTicks = await endTime.ticksNumber
+
+    let info = {
+        name: sequence.name,
+        id: sequence.guid.toString(),
+        width: frameSize.width,
+        height: frameSize.height,
+        endTimeTicks: endTicks,
+        videoTracks: [],
+        audioTracks: []
+    }
+
+    // Get video track info
+    let videoTrackCount = await sequence.getVideoTrackCount()
+    for (let i = 0; i < videoTrackCount; i++) {
+        let track = await sequence.getVideoTrack(i)
+        let trackItems = await track.getTrackItems(1, false)
+
+        let clips = []
+        for (const item of trackItems) {
+            let startTime = await item.getStartTime()
+            let itemEndTime = await item.getEndTime()
+            let startTicks = await startTime.ticksNumber
+            let itemEndTicks = await itemEndTime.ticksNumber
+
+            clips.push({
+                name: item.name,
+                startTicks: startTicks,
+                endTicks: itemEndTicks,
+                durationTicks: itemEndTicks - startTicks
+            })
+        }
+
+        info.videoTracks.push({
+            index: i,
+            clipCount: clips.length,
+            clips: clips
+        })
+    }
+
+    // Get audio track info
+    let audioTrackCount = await sequence.getAudioTrackCount()
+    for (let i = 0; i < audioTrackCount; i++) {
+        let track = await sequence.getAudioTrack(i)
+        let trackItems = await track.getTrackItems(1, false)
+
+        let clips = []
+        for (const item of trackItems) {
+            let startTime = await item.getStartTime()
+            let itemEndTime = await item.getEndTime()
+            let startTicks = await startTime.ticksNumber
+            let itemEndTicks = await itemEndTime.ticksNumber
+
+            clips.push({
+                name: item.name,
+                startTicks: startTicks,
+                endTicks: itemEndTicks,
+                durationTicks: itemEndTicks - startTicks
+            })
+        }
+
+        info.audioTracks.push({
+            index: i,
+            clipCount: clips.length,
+            clips: clips
+        })
+    }
+
+    return info
+}
+
 const commandHandlers = {
     exportSequence,
     moveProjectItemsToBin,
@@ -585,6 +806,13 @@ const commandHandlers = {
     addMediaToSequence,
     importMedia,
     createProject,
+    setClipSpeed,
+    setAudioClipVolume,
+    addLumetriColor,
+    createSequence,
+    nestClips,
+    addAdjustmentLayer,
+    getSequenceInfo,
 };
 
 module.exports = {

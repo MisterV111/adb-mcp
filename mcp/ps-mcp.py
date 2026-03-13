@@ -1512,6 +1512,144 @@ def apply_motion_blur(layer_id: int, angle: int = 0, distance: float = 30):
     return sendCommand(command)
 
 
+@mcp.tool()
+def add_curves_adjustment_layer(
+    layer_id: int,
+    curve_points: list = [{"input": 0, "output": 0}, {"input": 255, "output": 255}],
+    channel: str = "RGB"):
+    """Adds a Curves adjustment layer above the specified layer.
+
+    Args:
+        layer_id (int): The ID of the layer to apply the curves adjustment above.
+        curve_points (list): A list of point dicts with "input" and "output" keys (0-255).
+            Defines the curve shape. Default is a straight line from (0,0) to (255,255).
+            Example: [{"input": 0, "output": 0}, {"input": 128, "output": 180}, {"input": 255, "output": 255}]
+        channel (str, optional): The color channel to adjust. Options: "RGB", "Red", "Green", "Blue".
+            Defaults to "RGB" (composite/master channel).
+    """
+
+    command = createCommand("addCurvesAdjustmentLayer", {
+        "layerId": layer_id,
+        "curvePoints": curve_points,
+        "channel": channel
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def add_hue_saturation_adjustment_layer(
+    layer_id: int,
+    hue: int = 0,
+    saturation: int = 0,
+    lightness: int = 0,
+    colorize: bool = False):
+    """Adds a Hue/Saturation adjustment layer above the specified layer.
+
+    Args:
+        layer_id (int): The ID of the layer to apply the hue/saturation adjustment above.
+        hue (int, optional): The hue shift value. Range -180 to 180. Defaults to 0.
+        saturation (int, optional): The saturation value. Range -100 to 100. Defaults to 0.
+        lightness (int, optional): The lightness value. Range -100 to 100. Defaults to 0.
+        colorize (bool, optional): Whether to colorize the image. Defaults to False.
+    """
+
+    command = createCommand("addHueSaturationAdjustmentLayer", {
+        "layerId": layer_id,
+        "hue": hue,
+        "saturation": saturation,
+        "lightness": lightness,
+        "colorize": colorize
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def add_levels_adjustment_layer(
+    layer_id: int,
+    input_black: int = 0,
+    input_white: int = 255,
+    gamma: float = 1.0,
+    output_black: int = 0,
+    output_white: int = 255,
+    channel: str = "RGB"):
+    """Adds a Levels adjustment layer above the specified layer.
+
+    Args:
+        layer_id (int): The ID of the layer to apply the levels adjustment above.
+        input_black (int, optional): Input shadow level. Range 0-253. Defaults to 0.
+        input_white (int, optional): Input highlight level. Range 2-255. Defaults to 255.
+        gamma (float, optional): Midtone gamma value. Range 0.01-9.99. Defaults to 1.0.
+        output_black (int, optional): Output shadow level. Range 0-255. Defaults to 0.
+        output_white (int, optional): Output highlight level. Range 0-255. Defaults to 255.
+        channel (str, optional): The color channel to adjust. Options: "RGB", "Red", "Green", "Blue".
+            Defaults to "RGB" (composite channel).
+    """
+
+    command = createCommand("addLevelsAdjustmentLayer", {
+        "layerId": layer_id,
+        "inputBlack": input_black,
+        "inputWhite": input_white,
+        "gamma": gamma,
+        "outputBlack": output_black,
+        "outputWhite": output_white,
+        "channel": channel
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def create_clipping_mask(layer_id: int):
+    """Clips the specified layer to the layer directly below it, creating a clipping mask.
+
+    The clipped layer will only be visible within the boundaries of the layer below it.
+
+    Args:
+        layer_id (int): The ID of the layer to clip to the one below it.
+    """
+
+    command = createCommand("createClippingMask", {
+        "layerId": layer_id
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def convert_to_smart_object(layer_id: int):
+    """Converts the specified layer to a Smart Object.
+
+    Smart Objects preserve the original content and allow non-destructive transformations
+    and filtering.
+
+    Args:
+        layer_id (int): The ID of the layer to convert to a Smart Object.
+    """
+
+    command = createCommand("convertToSmartObject", {
+        "layerId": layer_id
+    })
+
+    return sendCommand(command)
+
+@mcp.tool()
+def set_layer_blend_mode(layer_id: int, blend_mode: str = "NORMAL"):
+    """Sets the blend mode of the specified layer without affecting other properties.
+
+    Args:
+        layer_id (int): The ID of the layer to modify.
+        blend_mode (str, optional): The blend mode to apply. Defaults to "NORMAL".
+            Valid options include: NORMAL, MULTIPLY, SCREEN, OVERLAY, DARKEN, LIGHTEN,
+            COLORDODGE, COLORBURN, HARDLIGHT, SOFTLIGHT, DIFFERENCE, EXCLUSION,
+            HUE, SATURATION, COLOR, LUMINOSITY, and more.
+    """
+
+    command = createCommand("setLayerBlendMode", {
+        "layerId": layer_id,
+        "blendMode": blend_mode
+    })
+
+    return sendCommand(command)
+
+
 @mcp.resource("config://get_instructions")
 def get_instructions() -> str:
     """Read this first! Returns information and instructions on how to use Photoshop and this API"""

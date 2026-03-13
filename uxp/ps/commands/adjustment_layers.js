@@ -255,11 +255,239 @@ const addColorBalanceAdjustmentLayer = async (command) => {
     });
 };
 
+const addCurvesAdjustmentLayer = async (command) => {
+
+    let options = command.options;
+    let layerId = options.layerId;
+
+    let layer = findLayer(layerId);
+
+    if (!layer) {
+        throw new Error(
+            `addCurvesAdjustmentLayer : Could not find layerId : ${layerId}`
+        );
+    }
+
+    let curvePoints = options.curvePoints;
+    let channel = options.channel || "RGB";
+
+    // Map channel name to Photoshop channel descriptor
+    const channelMap = {
+        "RGB": { _ref: "channel", _enum: "channel", _value: "composite" },
+        "Red": { _ref: "channel", _enum: "channel", _value: "red" },
+        "Green": { _ref: "channel", _enum: "channel", _value: "green" },
+        "Blue": { _ref: "channel", _enum: "channel", _value: "blue" }
+    };
+
+    let channelDesc = channelMap[channel] || channelMap["RGB"];
+
+    // Build curve points array
+    let points = curvePoints.map((pt, idx) => ({
+        _obj: "curvePoint",
+        horizontal: pt.input,
+        vertical: pt.output,
+        continuity: true
+    }));
+
+    await execute(async () => {
+        selectLayer(layer, true);
+
+        let commands = [
+            // Make adjustment layer
+            {
+                _obj: "make",
+                _target: [
+                    {
+                        _ref: "adjustmentLayer",
+                    },
+                ],
+                using: {
+                    _obj: "adjustmentLayer",
+                    type: {
+                        _obj: "curves",
+                        presetKind: {
+                            _enum: "presetKindType",
+                            _value: "presetKindDefault",
+                        },
+                    },
+                },
+            },
+            // Set curve values
+            {
+                _obj: "set",
+                _target: [
+                    {
+                        _enum: "ordinal",
+                        _ref: "adjustmentLayer",
+                        _value: "targetEnum",
+                    },
+                ],
+                to: {
+                    _obj: "curves",
+                    adjustment: [
+                        {
+                            _obj: "curvesAdjustment",
+                            channel: channelDesc,
+                            curve: points,
+                        },
+                    ],
+                },
+            },
+        ];
+
+        await action.batchPlay(commands, {});
+    });
+};
+
+const addHueSaturationAdjustmentLayer = async (command) => {
+
+    let options = command.options;
+    let layerId = options.layerId;
+
+    let layer = findLayer(layerId);
+
+    if (!layer) {
+        throw new Error(
+            `addHueSaturationAdjustmentLayer : Could not find layerId : ${layerId}`
+        );
+    }
+
+    await execute(async () => {
+        selectLayer(layer, true);
+
+        let commands = [
+            // Make adjustment layer
+            {
+                _obj: "make",
+                _target: [
+                    {
+                        _ref: "adjustmentLayer",
+                    },
+                ],
+                using: {
+                    _obj: "adjustmentLayer",
+                    type: {
+                        _obj: "hueSaturation",
+                        presetKind: {
+                            _enum: "presetKindType",
+                            _value: "presetKindDefault",
+                        },
+                    },
+                },
+            },
+            // Set hue/saturation values
+            {
+                _obj: "set",
+                _target: [
+                    {
+                        _enum: "ordinal",
+                        _ref: "adjustmentLayer",
+                        _value: "targetEnum",
+                    },
+                ],
+                to: {
+                    _obj: "hueSaturation",
+                    colorize: options.colorize,
+                    adjustment: [
+                        {
+                            _obj: "hueSatAdjustmentV2",
+                            hue: options.hue,
+                            saturation: options.saturation,
+                            lightness: options.lightness,
+                        },
+                    ],
+                },
+            },
+        ];
+
+        await action.batchPlay(commands, {});
+    });
+};
+
+const addLevelsAdjustmentLayer = async (command) => {
+
+    let options = command.options;
+    let layerId = options.layerId;
+
+    let layer = findLayer(layerId);
+
+    if (!layer) {
+        throw new Error(
+            `addLevelsAdjustmentLayer : Could not find layerId : ${layerId}`
+        );
+    }
+
+    let channel = options.channel || "RGB";
+
+    const channelMap = {
+        "RGB": { _ref: "channel", _enum: "channel", _value: "composite" },
+        "Red": { _ref: "channel", _enum: "channel", _value: "red" },
+        "Green": { _ref: "channel", _enum: "channel", _value: "green" },
+        "Blue": { _ref: "channel", _enum: "channel", _value: "blue" }
+    };
+
+    let channelDesc = channelMap[channel] || channelMap["RGB"];
+
+    await execute(async () => {
+        selectLayer(layer, true);
+
+        let commands = [
+            // Make adjustment layer
+            {
+                _obj: "make",
+                _target: [
+                    {
+                        _ref: "adjustmentLayer",
+                    },
+                ],
+                using: {
+                    _obj: "adjustmentLayer",
+                    type: {
+                        _obj: "levels",
+                        presetKind: {
+                            _enum: "presetKindType",
+                            _value: "presetKindDefault",
+                        },
+                    },
+                },
+            },
+            // Set levels values
+            {
+                _obj: "set",
+                _target: [
+                    {
+                        _enum: "ordinal",
+                        _ref: "adjustmentLayer",
+                        _value: "targetEnum",
+                    },
+                ],
+                to: {
+                    _obj: "levels",
+                    adjustment: [
+                        {
+                            _obj: "levelsAdjustment",
+                            channel: channelDesc,
+                            input: [options.inputBlack, options.inputWhite],
+                            gamma: options.gamma,
+                            output: [options.outputBlack, options.outputWhite],
+                        },
+                    ],
+                },
+            },
+        ];
+
+        await action.batchPlay(commands, {});
+    });
+};
+
 const commandHandlers = {
     addAdjustmentLayerBlackAndWhite,
     addBrightnessContrastAdjustmentLayer,
     addAdjustmentLayerVibrance,
-    addColorBalanceAdjustmentLayer
+    addColorBalanceAdjustmentLayer,
+    addCurvesAdjustmentLayer,
+    addHueSaturationAdjustmentLayer,
+    addLevelsAdjustmentLayer
 }
 
 module.exports = {
